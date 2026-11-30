@@ -741,7 +741,7 @@ def cmd_sync(_a):
 BUS_MODE_CTRL = {"mono": 2, "cut": 4, "follow": 7}   # sub 07 (capture 20)
 
 # Gain du talkback vers chaque côté de sortie : sub 06, contrôle 0x08, instances
-# 2 à 7 (capture 24, tous à −inf dans le profil). Mesuré le 28/11/2026 sur le
+# 2 à 7 (capture 24, tous à −inf dans le profil). Mesuré le 27/11/2026 sur le
 # loopback, firmware 1.41 : instance 5 (HP A droite) est multiplicative — −60 dB
 # écrits = −60 dB mesurés — et 0 dB y donne le même niveau que HP A gauche.
 # Vérifiées de même : 2, 3, 4, 6, 7 (chaque côté seul, puis « off »).

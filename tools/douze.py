@@ -877,7 +877,7 @@ def _apply_cmd(c):
         DEV.write(follow_msgs(st))
     elif kind == "talkback":
         # gain du talkback vers un côté de sortie (sub 06, contrôle 8, mesuré le
-        # 28/11/2026) : "off" = pas de talkback sur cette sortie. Plafond +12 dB,
+        # 27/11/2026) : "off" = pas de talkback sur cette sortie. Plafond +12 dB,
         # comme les autres gains u32 de la carte ; le firmware lui-même sortait
         # HP A droite à +19 dB sans broncher, mais rien n'est mesuré au-delà de 0.
         out, db = c["out"], c["db"]

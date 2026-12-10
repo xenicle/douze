@@ -311,7 +311,15 @@ suit l'instance 4, le mot 17 est **HP A droite** et suit l'instance 5 (écrite �
 loopback) ; les mots 18 et 19 (HP B) ne bougent pas. Le côté qui sort amplifié
 du firmware semble donc propre à chaque unité : la droite (mot 17, canal de
 loopback 7) sur cette carte ; sur celle de xenicle (PR #2) c'est le mot 16, soit la
-gauche d'après ce relevé — à confirmer en y écrivant l'instance 4 à 0 dB.
+gauche d'après ce relevé.
+**Confirmé par xenicle le 01/12/2026** (firmware 1.44) : instance 4 écrite à
+0 dB, le mot 16 suit le micro à 1 pour 1. Sur certaines unités, un côté de HP A
+sort donc ≈ 19 dB trop fort pendant TALK (droite sur la première carte, gauche
+sur l'autre) ; `talkback hp-a-l` ou `hp-a-r` à 0 dB le corrige. Pas de défaut
+rejoué : le côté change d'une carte à l'autre et le gain ne se relit pas.
+**Mesurer après un cycle d'alimentation, avant que SSL 360 ne touche la carte** :
+en se connectant, il écrit son profil (−inf sur les instances 2 à 7, capture 24)
+et coupe le talkback sur toutes les sorties.
 
 `0x1c` (sub 06, instance 0, +3,0 dB) n'est
 pas un gain talkback par sortie : une seule instance, côté Monitor.

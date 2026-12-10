@@ -244,10 +244,29 @@ def default_channel(name):
     return c
 
 
+def migrer_follow(st):
+    """Un état écrit avec FOLLOW dans bus_modes seulement (branche de la PR #1
+    avant sa fusion) le retrouve dans st["follow"], la source unique que lit
+    follow_msgs : sans cela le casque cesse de suivre au premier redémarrage."""
+    modes = st.get("bus_modes")
+    if not isinstance(modes, dict):
+        return st
+    anciens = {bus: m["follow"] for bus, m in modes.items()
+               if isinstance(m, dict) and "follow" in m}
+    if anciens:
+        suivi = st.setdefault("follow", {})
+        for bus, on in anciens.items():
+            suivi.setdefault(bus, bool(on))
+            del modes[bus]["follow"]
+        for bus in [b for b, m in modes.items() if not m]:
+            del modes[bus]
+    return st
+
+
 def load_state():
     try:
         with open(STATE_PATH) as f:
-            return json.load(f)
+            return migrer_follow(json.load(f))
     except (OSError, ValueError):
         return {"channels": {k: default_channel(k) for k in CHANNELS},
                 "masters": {}, "sends": {}}
@@ -747,17 +766,16 @@ BUS_MODE_CTRL = {"mono": 2, "cut": 4, "follow": 7}   # sub 07 (capture 20)
 # Vérifiées de même : 2, 3, 4, 6, 7 (chaque côté seul, puis « off »).
 TALKBACK_INST = {"line34": 2, "line4": 3, "hp-a-l": 4, "hp-a-r": 5,
                  "hp-b-l": 6, "hp-b-r": 7}
-# HP A droite sort du firmware à ≈ +19,4 dB (PROTOCOL.md « Anomalie HP A droite ») :
-# on rejoue 0 dB, l'unité des autres côtés, tant que l'utilisateur n'a rien choisi.
-TALKBACK_DEFAULT = {"hp-a-r": 0.0}
+# Sur certaines cartes un côté de HP A sort du firmware ≈ 19 dB trop fort, mais
+# pas toujours le même (droite en 1.41, gauche en 1.44), et le gain ne se relit
+# pas : aucun défaut, on ne rejoue que ce que l'utilisateur a choisi.
 
 
 def talkback_msgs(st):
     """Gains talkback par sortie (sub 06, contrôle 8) → trames, rejoués à chaque
-    restauration : le device les oublie, et HP A droite repart à +19 dB."""
-    levels = {**TALKBACK_DEFAULT, **st.get("talkback", {})}
+    restauration, car le device les oublie. Rien de choisi = aucune trame."""
     return b"".join(msg_gain(8, TALKBACK_INST[o], db_to_val(db))
-                    for o, db in levels.items() if o in TALKBACK_INST)
+                    for o, db in st.get("talkback", {}).items() if o in TALKBACK_INST)
 
 
 def cmd_bus(a):

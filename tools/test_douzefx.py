@@ -1335,21 +1335,53 @@ def test_talkback():
     verifie(sslctl.TALKBACK_INST == {"line34": 2, "line4": 3, "hp-a-l": 4, "hp-a-r": 5,
                                       "hp-b-l": 6, "hp-b-r": 7},
             "six côtés, instances 2 à 7")
-    # HP A droite part à 0 dB (le firmware la sortait à ≈ +19 dB) : exactement la
-    # trame de la capture 24 (sub 06, contrôle 8, instance 5), valeur 2^25
-    verifie(sslctl.talkback_msgs({}).hex() == "ff6b0a060008000500000000028a",
-            "défaut : HP A droite à 0 dB, rien d'autre")
-    # une valeur choisie remplace le défaut au lieu de s'y ajouter
-    f = sslctl.talkback_msgs({"talkback": {"hp-a-r": -10.0}})
-    verifie(f == sslctl.frame(0x6B, bytes([6, 0, 8, 0, 5, 0]) + sslctl.db_to_val(-10.0).to_bytes(4, "little")),
-            "HP A droite choisie : une seule trame, à la valeur choisie")
+    # aucun défaut : le côté de HP A trop fort change d'une carte à l'autre
+    verifie(sslctl.talkback_msgs({}) == b"" and sslctl.talkback_msgs({"talkback": {}}) == b"",
+            "rien de choisi : aucune trame rejouée")
+    # la trame de la capture 24 (sub 06, contrôle 8, instance 5), valeur 2^25
+    verifie(sslctl.talkback_msgs({"talkback": {"hp-a-r": 0}}).hex() == "ff6b0a060008000500000000028a",
+            "HP A droite choisie à 0 dB : une seule trame")
     # « off » = gain 0 (−inf) sur l'instance de la sortie
-    f = sslctl.talkback_msgs({"talkback": {"line34": "off"}})
-    verifie(sslctl.frame(0x6B, bytes([6, 0, 8, 0, 2, 0, 0, 0, 0, 0])) in f
-            and f.count(sslctl.frame(0x6B, bytes([6, 0, 8, 0, 5, 0]) + sslctl.db_to_val(0).to_bytes(4, "little"))) == 1,
-            "off : Line 3 coupée, HP A droite toujours à 0 dB")
-    verifie(sslctl.talkback_msgs({"talkback": {"inconnue": 0}}).hex() == "ff6b0a060008000500000000028a",
+    verifie(sslctl.talkback_msgs({"talkback": {"line34": "off"}})
+            == sslctl.frame(0x6B, bytes([6, 0, 8, 0, 2, 0, 0, 0, 0, 0])),
+            "off : Line 3 coupée, rien d'autre")
+    verifie(sslctl.talkback_msgs({"talkback": {"inconnue": 0}}) == b"",
             "sortie inconnue ignorée au rejeu")
+
+
+def test_migration_follow(tmp):
+    """Un état d'avant la fusion de la PR #1 garde FOLLOW dans bus_modes."""
+    import sslctl
+    print("[migration de FOLLOW : bus_modes -> follow]")
+    vieux = {"bus_modes": {"hp-a": {"follow": True, "cut": False},
+                           "hp-b": {"follow": False}}}
+    sslctl.migrer_follow(vieux)
+    verifie(vieux["follow"] == {"hp-a": True, "hp-b": False},
+            "FOLLOW des casques recopié dans st['follow']")
+    verifie(vieux["bus_modes"] == {"hp-a": {"cut": False}},
+            "plus de FOLLOW dans bus_modes, CUT conservé, bus vide retiré")
+    verifie(sslctl.follow_msgs(vieux) == sslctl.msg_bool(7, sslctl.MASTER_INST["hp-a"], True, sub=0x07)
+            + sslctl.msg_bool(7, sslctl.MASTER_INST["hp-b"], False, sub=0x07),
+            "follow_msgs rejoue HP A à on et HP B à off")
+    deja = {"follow": {"hp-a": False}, "bus_modes": {"hp-a": {"follow": True}}}
+    sslctl.migrer_follow(deja)
+    verifie(deja["follow"] == {"hp-a": False},
+            "un st['follow'] existant l'emporte, jamais écrasé")
+    neuf = {"channels": {}}
+    verifie(sslctl.migrer_follow(neuf) == {"channels": {}}, "état sans bus_modes intact")
+    verifie(sslctl.migrer_follow({"bus_modes": {"hp-a": "x", "hp-b": None}}) ==
+            {"bus_modes": {"hp-a": "x", "hp-b": None}}, "état mal formé ignoré, sans plantage")
+    ancien = sslctl.STATE_PATH
+    sslctl.STATE_PATH = os.path.join(tmp, "migration-state.json")
+    try:
+        with open(sslctl.STATE_PATH, "w") as f:
+            json.dump({"bus_modes": {"hp-a": {"follow": True}}}, f)
+        verifie(sslctl.load_state().get("follow") == {"hp-a": True},
+                "load_state migre au chargement")
+        verifie(json.load(open(sslctl.STATE_PATH))["bus_modes"] == {"hp-a": {"follow": True}},
+                "le fichier n'est réécrit qu'à la prochaine sauvegarde")
+    finally:
+        sslctl.STATE_PATH = ancien
 
 
 def main():
@@ -1392,6 +1424,7 @@ def main():
         test_modeles()
         test_autorise()
         test_talkback()
+        test_migration_follow(tmp)
 
     print(f"\n=== {TOTAL - len(ECHECS)}/{TOTAL} vérification(s) OK", end=" ")
     print("— tout passe ===" if not ECHECS else f"— ÉCHEC ===\n{chr(10).join(ECHECS)}")

@@ -478,7 +478,7 @@ def push_full_state(dev):
     for bus, g in st.get("masters", {}).items():
         out += msg_gain(9, MASTER_INST[bus], db_to_val(g))
     for name, on in st.get("monitoring", {}).items():
-        if name in BOOL_CTRL and name != "talk":   # talk = momentané, pas restauré
+        if name in BOOL_CTRL and name != "talk":   # talk : bascule, jamais rejoué (micro ouvert)
             out += msg_bool(BOOL_CTRL[name], 0, on)
             grp = led_group_for(st, name)
             if grp is not None:
@@ -879,7 +879,7 @@ def _apply_cmd(c):
         # gain du talkback vers un côté de sortie (sub 06, contrôle 8, mesuré le
         # 27/11/2026) : "off" = pas de talkback sur cette sortie. Plafond +12 dB,
         # comme les autres gains u32 de la carte ; le firmware lui-même sortait
-        # HP A droite à +19 dB sans broncher, mais rien n'est mesuré au-delà de 0.
+        # un côté de HP A à +19 dB sans broncher, mais rien n'est mesuré au-delà de 0.
         out, db = c["out"], c["db"]
         if out not in TALKBACK_INST:
             raise ValueError(f"sortie talkback inconnue : {out}")

@@ -1328,6 +1328,27 @@ def test_autorise():
             "uid_du_client : socket inconnue ou IP invalide -> None")
 
 
+def test_talkback():
+    """Gain talkback par sortie : sub 06, contrôle 8, instances 2 à 7 (mesuré sur la carte)."""
+    import sslctl
+    print("[talkback par sortie]")
+    verifie(sslctl.TALKBACK_INST == {"line34": 2, "line4": 3, "hp-a-l": 4, "hp-a-r": 5,
+                                      "hp-b-l": 6, "hp-b-r": 7},
+            "six côtés, instances 2 à 7")
+    # aucun défaut : le côté de HP A trop fort change d'une carte à l'autre
+    verifie(sslctl.talkback_msgs({}) == b"" and sslctl.talkback_msgs({"talkback": {}}) == b"",
+            "rien de choisi : aucune trame rejouée")
+    # la trame de la capture 24 (sub 06, contrôle 8, instance 5), valeur 2^25
+    verifie(sslctl.talkback_msgs({"talkback": {"hp-a-r": 0}}).hex() == "ff6b0a060008000500000000028a",
+            "HP A droite choisie à 0 dB : une seule trame")
+    # « off » = gain 0 (−inf) sur l'instance de la sortie
+    verifie(sslctl.talkback_msgs({"talkback": {"line34": "off"}})
+            == sslctl.frame(0x6B, bytes([6, 0, 8, 0, 2, 0, 0, 0, 0, 0])),
+            "off : Line 3 coupée, rien d'autre")
+    verifie(sslctl.talkback_msgs({"talkback": {"inconnue": 0}}) == b"",
+            "sortie inconnue ignorée au rejeu")
+
+
 def test_migration_follow(tmp):
     """Un état d'avant la fusion de la PR #1 garde FOLLOW dans bus_modes."""
     import sslctl
@@ -1402,6 +1423,7 @@ def main():
         test_enumeration_plugins()
         test_modeles()
         test_autorise()
+        test_talkback()
         test_migration_follow(tmp)
 
     print(f"\n=== {TOTAL - len(ECHECS)}/{TOTAL} vérification(s) OK", end=" ")

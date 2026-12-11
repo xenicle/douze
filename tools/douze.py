@@ -74,9 +74,11 @@ GUI_CMD = shlex.split(os.environ.get("DOUZE_GUI_CMD", ""))
 DIR_DEST = {"pb12": "mix", "pb34": "line34", "pb56": "hpa", "pb78": "hpb"}
 
 # --- auto-réparation des liens PipeWire -------------------------------------
-# Les sinks ssl12.pbXX sont en node.dont-reconnect : si le nœud ALSA de la
-# SSL est recréé (boot, hot-plug, reset USB), les liens ne reviennent pas
-# seuls (panne vécue le 17/08/2026 : carte « suspended », silence total).
+# Les sinks ssl12.pbXX attendent la carte et s'y rattachent seuls
+# (node.dont-fallback + node.linger). Ce filet reste pour les configurations
+# installées avant, en node.dont-reconnect : si le nœud ALSA de la SSL y est
+# recréé (boot, hot-plug, reset USB), les liens ne reviennent pas seuls (panne
+# vécue le 17/08/2026 : carte « suspended », silence total).
 #
 # ⚠️ Le nom du nœud ALSA porte le NUMÉRO DE SÉRIE de la carte. Il a longtemps été
 # écrit en dur ici, ce qui ne pouvait marcher que sur une seule machine au monde.

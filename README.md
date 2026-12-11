@@ -457,10 +457,12 @@ re-run `tools/install-pipewire.sh` — the name is baked into the config.
 
 ### The card is silent, or an application plays into the void
 
-The `ssl12.pbXX` sinks are loopbacks that must stay linked to the card. If the
-ALSA node is recreated (boot, hot-plug, USB reset) they do **not** reconnect on
-their own — the symptom is a card that reports "suspended" and total silence.
-The daemon repairs this at startup; if you are not running it:
+The `ssl12.pbXX` sinks are loopbacks that must stay linked to the card. They
+wait for it and relink on their own when it appears (boot, hot-plug, USB reset).
+A config installed by an earlier version does not: the card can report
+"suspended" with total silence, or Playback 1-2 can also come out of another
+output such as laptop speakers. Re-run `tools/install-pipewire.sh` and restart
+PipeWire as it tells you. To relink by hand in the meantime:
 
 ```bash
 card=$(pw-link -o | grep -oE 'alsa_output\.usb-Solid_State_Logic_SSL_12_[^:]*\.pro-output-0' | head -1)

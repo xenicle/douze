@@ -1328,6 +1328,20 @@ def test_autorise():
             "uid_du_client : socket inconnue ou IP invalide -> None")
 
 
+def test_sinks_pipewire():
+    """Les loopbacks attendent la carte au lieu de se replier sur une autre sortie."""
+    print("[modèle PipeWire]")
+    racine = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(racine, "pipewire", "99-ssl12-sinks.conf"), encoding="utf-8") as f:
+        conf = "".join(l for l in f if not l.lstrip().startswith("#"))
+    flux = conf.split("playback.props")[1:]
+    verifie(len(flux) == 4, "quatre flux de lecture")
+    verifie(all(f"{p} = true" in bloc.split("}")[0] for bloc in flux
+                for p in ("node.dont-fallback", "node.linger", "node.dont-move")),
+            "chacun attend la carte : dont-fallback, linger, dont-move")
+    verifie("node.dont-reconnect" not in conf, "plus de dont-reconnect")
+
+
 def test_migration_follow(tmp):
     """Un état d'avant la fusion de la PR #1 garde FOLLOW dans bus_modes."""
     import sslctl
@@ -1403,6 +1417,7 @@ def main():
         test_modeles()
         test_autorise()
         test_migration_follow(tmp)
+        test_sinks_pipewire()
 
     print(f"\n=== {TOTAL - len(ECHECS)}/{TOTAL} vérification(s) OK", end=" ")
     print("— tout passe ===" if not ECHECS else f"— ÉCHEC ===\n{chr(10).join(ECHECS)}")
